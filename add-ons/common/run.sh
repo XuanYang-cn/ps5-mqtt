@@ -43,4 +43,4 @@ if [ -n "$logger" ] && [ "$logger" != "null" ]; then
 fi
 
 echo Starting PS5-MQTT...
-exec node app/ps5-mqtt/server/dist/index.js
+exec node --network-family-autoselection-attempt-timeout=2000 app/ps5-mqtt/server/dist/index.js

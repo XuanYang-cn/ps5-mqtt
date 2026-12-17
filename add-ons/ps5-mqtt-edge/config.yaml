@@ -2,7 +2,7 @@ version: "edge"
 slug: ps5_mqtt_dev
 name: PS5 MQTT - Development Version
 description: Development build of the PS5 MQTT add-on
-url: https://github.com/FunkeyFlo/ps5-mqtt/tree/main/add-ons/ps5-mqtt-edge
+url: https://github.com/XuanYang-cn/ps5-mqtt/tree/main/add-ons/ps5-mqtt-edge
 arch:
   - aarch64
   - amd64
@@ -50,4 +50,4 @@ schema:
   include_ps4_devices: bool
   login_passcode: str?
 stdin: true
-image: "ghcr.io/funkeyflo/ps5-mqtt-home-assistant-add-on"
+image: "ghcr.io/xuanyang-cn/ps5-mqtt-home-assistant-add-on"
