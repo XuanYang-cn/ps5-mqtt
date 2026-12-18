@@ -21,6 +21,10 @@ function* pollPsnPresenceSaga() {
   yield takeLatest("POLL_PSN_PRESENCE", sagas.pollPsnPresence)
 }
 
+function* pollPsnInstalledGamesSaga() {
+  yield takeLatest("POLL_PSN_INSTALLED_GAMES", sagas.pollPsnInstalledGames)
+}
+
 function* addDevicesSaga() {
   yield takeEvery("REGISTER_DEVICE", sagas.registerDevice)
 }
@@ -100,6 +104,7 @@ function* saga() {
       pollPs5StatesSaga,
       pollDisoverySaga,
       pollPsnPresenceSaga,
+      pollPsnInstalledGamesSaga,
       updateAccountSaga,
       registerAccountSaga,
       publishAccountPresenceSaga,

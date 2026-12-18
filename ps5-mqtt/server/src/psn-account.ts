@@ -46,6 +46,26 @@ export namespace PsnAccount {
     polledAt: number
   }
 
+  export interface InstalledGame {
+    titleId: string
+    name: string
+    platforms: string[]
+    sizeBytes: number | null
+    imageUrl: string | null
+  }
+
+  export interface InstalledConsoleGames {
+    deviceName: string
+    devicePlatform: string
+    installedGames: InstalledGame[]
+  }
+
+  export interface InstalledGamesSnapshot {
+    observedAt: string
+    accountId: string
+    consoles: InstalledConsoleGames[]
+  }
+
   /**
    * Bootstraps a PSN account on app startup. Prefers previously persisted
    * OAuth tokens for this NPSSO (refreshing them if needed) so a still-valid
@@ -100,6 +120,13 @@ export namespace PsnAccount {
     }
 
     return withPolledPresence(refreshedAccount)
+  }
+
+  export async function fetchInstalledGames(
+    account: PsnAccount,
+  ): Promise<InstalledGamesSnapshot | undefined> {
+    const authInfo = await getRefreshedAccountAuthInfo(account)
+    return queryInstalledGames(account.accountId, authInfo.accessToken)
   }
 }
 
@@ -160,6 +187,38 @@ interface BasicPresenceResponse {
 }
 
 const PRESENCE_REQUEST_TIMEOUT_MS = 15_000
+const GRAPHQL_REQUEST_TIMEOUT_MS = 30_000
+const GRAPHQL_URL = "https://web.np.playstation.com/api/graphql/v1/op"
+const APOLLO_CLIENT_NAME = "my-playstation"
+const APOLLO_CLIENT_VERSION = "0.62.0-20260821140605-1-g30007c97"
+const GET_USER_DEVICES_OP = "getUserDevices"
+const GET_USER_DEVICES_HASH =
+  "e19583f91ba05e86572d7dc6e4a0121a75d2bc23c9fa63c3c62d1eb815769756"
+const PS4_PLACEHOLDER_DUID = "myself"
+
+interface GraphQLInstalledGameRaw {
+  titleId?: unknown
+  name?: unknown
+  targetPlatforms?: unknown
+  installationSize?: { bytes?: unknown } | null
+  media?: { url?: unknown } | null
+}
+
+interface GraphQLDeviceStorageRaw {
+  duid?: unknown
+  deviceName?: unknown
+  devicePlatform?: unknown
+  deviceStorageDetails?: {
+    installedGames?: unknown
+  } | null
+}
+
+interface GraphQLGetUserDevicesResponse {
+  data?: {
+    deviceStorageDetailsRetrieve?: unknown
+  }
+  errors?: unknown[]
+}
 
 async function getAccount(
   npsso: string,
@@ -275,6 +334,143 @@ async function pollAccountPresence({
   }
 
   return { activity: undefined, presence: undefined }
+}
+
+async function queryInstalledGames(
+  accountId: string,
+  accessToken: string,
+): Promise<PsnAccount.InstalledGamesSnapshot | undefined> {
+  const params = new URLSearchParams([
+    ["operationName", GET_USER_DEVICES_OP],
+    ["variables", "{}"],
+    [
+      "extensions",
+      JSON.stringify({
+        persistedQuery: {
+          version: 1,
+          sha256Hash: GET_USER_DEVICES_HASH,
+        },
+      }),
+    ],
+  ])
+
+  try {
+    const response = await fetch(`${GRAPHQL_URL}?${params.toString()}`, {
+      method: "GET",
+      headers: {
+        Authorization: "Bearer " + accessToken,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "apollographql-client-name": APOLLO_CLIENT_NAME,
+        "apollographql-client-version": APOLLO_CLIENT_VERSION,
+      },
+      signal: AbortSignal.timeout(GRAPHQL_REQUEST_TIMEOUT_MS),
+    })
+
+    if (response.status >= 400 && response.status < 600) {
+      debug(
+        `Unable to retrieve PSN installed games. API response: "${response.status}:${response.statusText}"`,
+      )
+      return undefined
+    }
+
+    const body = (await response.json()) as GraphQLGetUserDevicesResponse
+    if (Array.isArray(body.errors) && body.errors.length > 0) {
+      debug(
+        `PSN getUserDevices GraphQL returned ${body.errors.length} error(s).`,
+      )
+      return undefined
+    }
+
+    const rawDevices = body.data?.deviceStorageDetailsRetrieve
+    if (!Array.isArray(rawDevices)) {
+      debug("PSN getUserDevices response missing deviceStorageDetailsRetrieve.")
+      return undefined
+    }
+
+    const consoles: PsnAccount.InstalledConsoleGames[] = []
+    for (const item of rawDevices as GraphQLDeviceStorageRaw[]) {
+      if (!item || typeof item !== "object") {
+        continue
+      }
+      const duid = typeof item.duid === "string" ? item.duid : ""
+      const platform =
+        typeof item.devicePlatform === "string" ? item.devicePlatform : ""
+      if (
+        !duid ||
+        duid === PS4_PLACEHOLDER_DUID ||
+        platform !== "PS5" ||
+        !item.deviceStorageDetails ||
+        typeof item.deviceStorageDetails !== "object"
+      ) {
+        continue
+      }
+
+      const rawGames = Array.isArray(item.deviceStorageDetails.installedGames)
+        ? (item.deviceStorageDetails
+            .installedGames as GraphQLInstalledGameRaw[])
+        : []
+
+      const installedGames: PsnAccount.InstalledGame[] = []
+      for (const raw of rawGames) {
+        if (!raw || typeof raw !== "object") {
+          continue
+        }
+        const titleId =
+          typeof raw.titleId === "string" ? raw.titleId.trim() : ""
+        if (!titleId) {
+          continue
+        }
+        const name =
+          typeof raw.name === "string" && raw.name.trim().length > 0
+            ? raw.name.trim()
+            : titleId
+        const platforms = Array.isArray(raw.targetPlatforms)
+          ? raw.targetPlatforms.filter(
+              (p): p is string => typeof p === "string" && p.length > 0,
+            )
+          : []
+        const rawBytes = raw.installationSize?.bytes
+        const sizeBytes =
+          typeof rawBytes === "number" && Number.isInteger(rawBytes)
+            ? rawBytes
+            : null
+        const rawUrl = raw.media?.url
+        const imageUrl =
+          typeof rawUrl === "string" && rawUrl.trim().length > 0
+            ? rawUrl.trim()
+            : null
+
+        installedGames.push({
+          titleId,
+          name,
+          platforms,
+          sizeBytes,
+          imageUrl,
+        })
+      }
+
+      const deviceName =
+        typeof item.deviceName === "string" && item.deviceName.trim().length > 0
+          ? item.deviceName.trim()
+          : platform
+
+      consoles.push({
+        deviceName,
+        devicePlatform: platform,
+        installedGames,
+      })
+    }
+
+    return {
+      observedAt: new Date().toISOString(),
+      accountId,
+      consoles,
+    }
+  } catch (e) {
+    logError(e)
+    return undefined
+  }
 }
 
 function getActivity(

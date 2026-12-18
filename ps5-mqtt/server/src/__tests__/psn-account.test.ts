@@ -407,7 +407,93 @@ describe("PsnAccount", () => {
         const account = await PsnAccount.updateAccount(baseAccount)
 
         expect(account.presenceAvailable).toBe(true)
-        expect(account.presence).toMatchObject({ online: true, platform: "PS5" })
+        expect(account.presence).toMatchObject({
+          online: true,
+          platform: "PS5",
+        })
+      })
+    })
+
+    describe("fetchInstalledGames", () => {
+      test("parses PS5 installedGames and filters out PS4 or missing storage entries", async () => {
+        global.fetch = jest.fn().mockResolvedValue({
+          status: 200,
+          statusText: "OK",
+          json: async () => ({
+            data: {
+              deviceStorageDetailsRetrieve: [
+                {
+                  duid: "myself",
+                  deviceName: "Old PS4",
+                  devicePlatform: "PS4",
+                  deviceStorageDetails: { installedGames: [] },
+                },
+                {
+                  duid: "encrypted-ps5-duid",
+                  deviceName: "PS5-127",
+                  devicePlatform: "PS5",
+                  deviceStorageDetails: {
+                    installedGames: [
+                      {
+                        titleId: "PPSA99999_00",
+                        name: "Ghost of Yotei",
+                        targetPlatforms: ["PS5"],
+                        installationSize: { bytes: 85_000_000_000 },
+                        media: {
+                          url: "https://image.api.playstation.com/yotei.png",
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          }),
+        }) as unknown as typeof fetch
+
+        const snapshot = await PsnAccount.fetchInstalledGames(baseAccount)
+
+        expect(snapshot).toBeDefined()
+        expect(snapshot?.accountId).toBe("account-1")
+        expect(snapshot?.consoles).toEqual([
+          {
+            deviceName: "PS5-127",
+            devicePlatform: "PS5",
+            installedGames: [
+              {
+                titleId: "PPSA99999_00",
+                name: "Ghost of Yotei",
+                platforms: ["PS5"],
+                sizeBytes: 85_000_000_000,
+                imageUrl: "https://image.api.playstation.com/yotei.png",
+              },
+            ],
+          },
+        ])
+        expect(JSON.stringify(snapshot)).not.toContain("encrypted-ps5-duid")
+      })
+
+      test("returns undefined on HTTP error or GraphQL errors", async () => {
+        global.fetch = jest.fn().mockResolvedValue({
+          status: 429,
+          statusText: "Too Many Requests",
+        }) as unknown as typeof fetch
+
+        await expect(
+          PsnAccount.fetchInstalledGames(baseAccount),
+        ).resolves.toBeUndefined()
+
+        global.fetch = jest.fn().mockResolvedValue({
+          status: 200,
+          statusText: "OK",
+          json: async () => ({
+            errors: [{ message: "PersistedQueryNotFound" }],
+          }),
+        }) as unknown as typeof fetch
+
+        await expect(
+          PsnAccount.fetchInstalledGames(baseAccount),
+        ).resolves.toBeUndefined()
       })
     })
   })

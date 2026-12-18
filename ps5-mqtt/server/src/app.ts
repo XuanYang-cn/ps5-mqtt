@@ -12,6 +12,7 @@ import reducer, {
   getDeviceRegistry,
   pollDevices,
   pollDiscovery,
+  pollPsnInstalledGames,
   pollPsnPresence,
   registerDevice,
   registerPsnAccount,
@@ -199,6 +200,7 @@ export async function run() {
     // don't poll if there are no accounts registered
     if (accountCount > 0) {
       store.dispatch(pollPsnPresence())
+      store.dispatch(pollPsnInstalledGames())
     }
 
     store.dispatch(pollDiscovery())

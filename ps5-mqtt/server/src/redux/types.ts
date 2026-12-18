@@ -88,6 +88,10 @@ export type PollPsnPresenceAction = {
   type: "POLL_PSN_PRESENCE"
 }
 
+export type PollPsnInstalledGamesAction = {
+  type: "POLL_PSN_INSTALLED_GAMES"
+}
+
 export type UpdateAccountAction = {
   type: "UPDATE_PSN_ACCOUNT"
   payload: Account
@@ -136,6 +140,7 @@ export type AnyAction =
   | UpdateHomeAssistantAction
   | CheckPsnPresenceAction
   | PollPsnPresenceAction
+  | PollPsnInstalledGamesAction
   | UpdateAccountAction
   | RegisterPsnAccountAction
   | PsnPresenceUnavailableAction

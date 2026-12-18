@@ -13,6 +13,7 @@ import type {
   UpdateDeviceAction,
   CheckPsnPresenceAction,
   PollPsnPresenceAction,
+  PollPsnInstalledGamesAction,
   UpdateAccountAction,
   PersistProvisionalPsnTokensAction,
   RegisterPsnAccountAction,
@@ -74,6 +75,10 @@ const pollPsnPresence = (): PollPsnPresenceAction => ({
   type: "POLL_PSN_PRESENCE",
 })
 
+const pollPsnInstalledGames = (): PollPsnInstalledGamesAction => ({
+  type: "POLL_PSN_INSTALLED_GAMES",
+})
+
 const updateDevice = (
   device: Partial<Device> & { id: string },
 ): UpdateDeviceAction => ({
@@ -125,6 +130,7 @@ export {
   updateHomeAssistant,
   checkPsnPresence,
   pollPsnPresence,
+  pollPsnInstalledGames,
   updateAccount,
   registerPsnAccount,
   psnPresenceUnavailable,

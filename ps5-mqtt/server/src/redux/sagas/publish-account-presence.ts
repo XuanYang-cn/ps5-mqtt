@@ -63,6 +63,7 @@ function* publishAccountPresence(
         // PSN keeps reporting the last-used platform after sign-out, which
         // would misread as the "current" platform
         platform: presence.online ? presence.platform : null,
+        polled_at: new Date(presence.polledAt).toISOString(),
       }),
       { qos: 1, retain: true },
     )

@@ -70,6 +70,9 @@ function* registerAccount({ payload: account }: RegisterPsnAccountAction) {
       payload_on: "ON",
       payload_off: "OFF",
       value_template: "{{ value_json.online }}",
+      json_attributes_topic: stateTopic,
+      json_attributes_template:
+        "{{ {'polled_at': value_json.polled_at, 'last_online': value_json.last_online, 'platform': value_json.platform} | tojson }}",
       icon: "mdi:sony-playstation",
     })
 

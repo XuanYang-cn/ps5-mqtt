@@ -47,6 +47,7 @@ export namespace HaMqtt {
       device?: MqttDevice
       enabled_by_default?: boolean
       json_attributes_topic?: string
+      json_attributes_template?: string
     }
   }
 
@@ -56,6 +57,10 @@ export namespace HaMqtt {
 
   export function getAccountAvailabilityTopic(accountId: string): string {
     return `${getAccountStateTopic(accountId)}/availability`
+  }
+
+  export function getAccountInstalledGamesTopic(accountId: string): string {
+    return `${getAccountStateTopic(accountId)}/installed_games`
   }
 
   export function getMqttAccountDeviceConfig(account: {

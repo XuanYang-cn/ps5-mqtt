@@ -63,6 +63,9 @@ describe("Register account saga", () => {
       name: "PSN Neal online",
       unique_id: "psn_account_111_online_ps5mqtt",
       state_topic: "ps5-mqtt/account/111",
+      json_attributes_topic: "ps5-mqtt/account/111",
+      json_attributes_template:
+        "{{ {'polled_at': value_json.polled_at, 'last_online': value_json.last_online, 'platform': value_json.platform} | tojson }}",
       payload_on: "ON",
       payload_off: "OFF",
       availability: [

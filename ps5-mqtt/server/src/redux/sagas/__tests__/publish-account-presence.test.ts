@@ -53,6 +53,7 @@ describe("Publish account presence saga", () => {
       online: "ON",
       last_online: "2024-05-01T10:00:00.000Z",
       platform: "PS5",
+      polled_at: new Date(1).toISOString(),
     })
     expect(messages["ps5-mqtt/account/111/availability"]).toBe("online")
   })
@@ -77,6 +78,7 @@ describe("Publish account presence saga", () => {
       last_online: "2024-05-01T10:00:00.000Z",
       // the last-used platform is not the "current" platform
       platform: null,
+      polled_at: new Date(1).toISOString(),
     })
     expect(messages["ps5-mqtt/account/111/availability"]).toBe("online")
   })
@@ -99,6 +101,7 @@ describe("Publish account presence saga", () => {
       online: "ON",
       last_online: null,
       platform: null,
+      polled_at: new Date(1).toISOString(),
     })
   })
 
